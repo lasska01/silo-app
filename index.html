@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#122033" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <title>Pellet Silo Estimation</title>
+  <style>
+    :root {
+      --bg-start: #091018;
+      --bg-end: #1a2735;
+      --card-bg: rgba(255, 255, 255, 0.1);
+      --card-border: rgba(255, 255, 255, 0.24);
+      --text-main: #f4f8ff;
+      --text-muted: #a8b4c3;
+      --accent: #3cff75;
+      --accent-low: #ffd84a;
+      --btn-bg: rgba(255, 255, 255, 0.14);
+      --btn-border: rgba(255, 255, 255, 0.3);
+      --radius: 20px;
+      --shadow: 0 18px 42px rgba(0, 0, 0, 0.36);
+      --font-main: "Segoe UI", "SF Pro Text", "Helvetica Neue", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      font-family: var(--font-main);
+      color: var(--text-main);
+      background: linear-gradient(160deg, var(--bg-start), var(--bg-end));
+    }
+
+    body {
+      padding: 14px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-bottom: 24px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+
+    .sticky-top {
+      position: sticky;
+      top: 10px;
+      z-index: 20;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .title {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: 0.2px;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .save-indicator {
+      border: 1px solid rgba(60, 255, 117, 0.5);
+      background: rgba(60, 255, 117, 0.15);
+      color: #c9ffd8;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      opacity: 0;
+      transition: opacity 180ms ease;
+      white-space: nowrap;
+    }
+
+    .save-indicator.show {
+      opacity: 1;
+    }
+
+    .silo-select,
+    .field input[type="number"],
+    .field input[type="email"] {
+      width: 100%;
+      border: 1px solid var(--btn-border);
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.24);
+      color: var(--text-main);
+      font-size: 1.06rem;
+      padding: 14px;
+      min-height: 54px;
+      outline: none;
+    }
+
+    .silo-select {
+      margin-top: 12px;
+      font-size: 1rem;
+      min-height: 56px;
+    }
+
+    .silo-select:focus-visible,
+    .field input:focus-visible,
+    .field input[type="range"]:focus-visible,
+    .nav-btn:focus-visible,
+    .shape-btn:focus-visible,
+    .intensity-btn:focus-visible,
+    .step-btn:focus-visible,
+    .tooltip-toggle:focus-visible,
+    .action-btn:focus-visible,
+    .record-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    #initialsInput.missing {
+      border-color: #ff6a62;
+      box-shadow: 0 0 0 1px rgba(255, 106, 98, 0.45) inset;
+    }
+
+    #initialsInput.missing:focus-visible {
+      outline: 2px solid #ff6a62;
+      outline-offset: 2px;
+    }
+
+    .silo-highlight {
+      margin-top: 10px;
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .updated-time {
+      margin-top: 6px;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+
+    .nav {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .nav-btn,
+    .shape-btn,
+    .intensity-btn,
+    .step-btn,
+    .action-btn,
+    .record-btn {
+      border: 1px solid var(--btn-border);
+      background: var(--btn-bg);
+      color: var(--text-main);
+      border-radius: 14px;
+      min-height: 56px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 120ms ease, background 180ms ease;
+      touch-action: manipulation;
+    }
+
+    .danger {
+      border-color: rgba(255, 106, 98, 0.9);
+      background: rgba(255, 106, 98, 0.16);
+      color: #ffd5d2;
+    }
+
+    .nav-btn:active,
+    .shape-btn:active,
+    .intensity-btn:active,
+    .step-btn:active,
+    .action-btn:active,
+    .record-btn:active {
+      transform: translateY(1px) scale(0.995);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .field label {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .distance-row {
+      display: grid;
+      grid-template-columns: 74px 1fr 74px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .step-btn {
+      font-size: 1.18rem;
+    }
+
+    .distance-slider {
+      width: 100%;
+      accent-color: #33f072;
+      height: 34px;
+      background: transparent;
+    }
+
+    .helper-text {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+
+    .shape-grid,
+    .intensity-grid,
+    .action-grid {
+      display: grid;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .shape-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .shape-btn {
+      padding: 8px 6px;
+      min-height: 78px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 3px;
+      font-size: 0.95rem;
+    }
+
+    .shape-meta {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .shape-cone {
+      width: 22px;
+      height: 16px;
+      position: relative;
+    }
+
+    .shape-cone.down::before,
+    .shape-cone.up::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      margin: auto;
+      width: 0;
+      height: 0;
+      border-left: 11px solid transparent;
+      border-right: 11px solid transparent;
+    }
+
+    .shape-cone.down::before {
+      border-top: 16px solid #d8fbe2;
+      top: 0;
+    }
+
+    .shape-cone.up::before {
+      border-bottom: 16px solid #d8fbe2;
+      bottom: 0;
+    }
+
+    .intensity-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .shape-btn.active,
+    .intensity-btn.active,
+    .action-btn.primary,
+    .record-btn.primary {
+      background: rgba(60, 255, 117, 0.24);
+      border-color: rgba(60, 255, 117, 0.9);
+      box-shadow: 0 0 0 1px rgba(60, 255, 117, 0.4) inset;
+    }
+
+    .inline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .tooltip-toggle {
+      border: 1px solid var(--btn-border);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-main);
+      width: 38px;
+      height: 38px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .tooltip-box {
+      margin-top: 10px;
+      border: 1px solid rgba(60, 255, 117, 0.45);
+      background: rgba(0, 0, 0, 0.28);
+      border-radius: 14px;
+      padding: 12px;
+      font-size: 0.9rem;
+      color: #e5fbe9;
+      display: none;
+    }
+
+    .tooltip-box.show {
+      display: block;
+      animation: fade-in 220ms ease;
+    }
+
+    .result {
+      margin-top: 12px;
+      border-radius: 16px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--btn-border);
+      padding: 14px;
+    }
+
+    .result-label {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin: 0;
+    }
+
+    .result-value {
+      margin: 6px 0 0;
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: 0.4px;
+    }
+
+    .viz-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 8px 6px 2px;
+    }
+
+    .silo-tank {
+      width: min(300px, 84vw);
+      user-select: none;
+    }
+
+    .silo-mark {
+      text-align: right;
+      font-size: 0.86rem;
+      color: rgba(255, 255, 255, 0.9);
+      margin-bottom: 8px;
+    }
+
+    .body-shell {
+      width: 100%;
+      height: 280px;
+      border: 2px solid rgba(230, 243, 255, 0.7);
+      border-radius: 10px;
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+      box-shadow:
+        inset -16px 0 28px rgba(0, 0, 0, 0.28),
+        inset 10px 0 20px rgba(255, 255, 255, 0.06),
+        0 14px 26px rgba(0, 0, 0, 0.38);
+    }
+
+    .body-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 0%;
+      background: linear-gradient(180deg, #74ff9a 0%, #23df63 55%, #10b34b 100%);
+      transition: height 500ms cubic-bezier(0.21, 0.82, 0.35, 0.99), background 280ms ease;
+      box-shadow: inset 0 12px 26px rgba(255, 255, 255, 0.2);
+    }
+
+    .body-fill.low,
+    .hopper-fill.low {
+      background: linear-gradient(180deg, #ffe98f 0%, #ffcb3d 55%, #f09f1b 100%);
+    }
+
+    .surface {
+      position: absolute;
+      left: -2%;
+      width: 104%;
+      top: -32px;
+      height: 64px;
+      background: rgba(187, 255, 208, 0.88);
+      transition: clip-path 360ms ease, transform 360ms ease, background 280ms ease;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      clip-path: polygon(0 45%, 100% 45%, 100% 100%, 0 100%);
+    }
+
+    .body-fill.low .surface {
+      background: rgba(255, 225, 125, 0.9);
+    }
+
+    .hopper-shell {
+      width: 100%;
+      height: 94px;
+      margin-top: 2px;
+      position: relative;
+      overflow: hidden;
+      clip-path: polygon(0 0, 100% 0, 50% 100%);
+      border-left: 2px solid rgba(230, 243, 255, 0.7);
+      border-right: 2px solid rgba(230, 243, 255, 0.7);
+      border-bottom: 2px solid rgba(230, 243, 255, 0.7);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+      box-shadow:
+        inset -12px 0 18px rgba(0, 0, 0, 0.2),
+        inset 8px 0 14px rgba(255, 255, 255, 0.05);
+    }
+
+    .hopper-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 0%;
+      background: linear-gradient(180deg, #74ff9a 0%, #23df63 55%, #10b34b 100%);
+      transition: height 500ms cubic-bezier(0.21, 0.82, 0.35, 0.99), background 280ms ease;
+      box-shadow: inset 0 10px 22px rgba(255, 255, 255, 0.2);
+    }
+
+    .outlet {
+      width: 34px;
+      height: 12px;
+      margin: 8px auto 0;
+      border-radius: 8px;
+      border: 1px solid rgba(230, 243, 255, 0.7);
+      background: rgba(0, 0, 0, 0.35);
+    }
+
+    .small-note {
+      margin-top: 10px;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      text-align: center;
+    }
+
+    .record-line {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .signoff-box {
+      margin-top: 12px;
+      border: 1px solid rgba(60, 255, 117, 0.3);
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.2);
+      padding: 10px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .accordion {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    details.week-card {
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 14px;
+      background: rgba(0, 0, 0, 0.2);
+      overflow: hidden;
+    }
+
+    details.week-card summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+      font-weight: 700;
+    }
+
+    details.week-card summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .summary-meta {
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.86rem;
+    }
+
+    .week-content {
+      padding: 0 12px 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .week-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.9rem;
+    }
+
+    .week-row:last-child {
+      border-bottom: 0;
+    }
+
+    .muted {
+      color: var(--text-muted);
+    }
+
+    .action-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @keyframes fade-in {
+      from {
+        opacity: 0;
+        transform: translateY(-4px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (min-width: 700px) {
+      body {
+        padding: 24px;
+      }
+
+      .card {
+        padding: 20px;
+      }
+
+      .record-line,
+      .action-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="card sticky-top">
+      <div class="header">
+        <div>
+          <h1 class="title">Pellet Silo Estimator</h1>
+          <p class="subtitle">Fast daily estimation from laser distance</p>
+        </div>
+        <div id="saveIndicator" class="save-indicator" aria-live="polite">Saved</div>
+      </div>
+
+      <select id="siloSelect" class="silo-select" aria-label="Select silo">
+        <option value="0">Silo 1</option>
+        <option value="1">Silo 2</option>
+        <option value="2">Silo 3</option>
+        <option value="3">Silo 4</option>
+        <option value="4">Silo 5</option>
+        <option value="5">Silo 6</option>
+      </select>
+      <div class="silo-highlight" id="siloHighlight"></div>
+      <div class="updated-time" id="updatedTime">Last update: not set</div>
+
+      <div class="nav">
+        <button class="nav-btn" id="prevBtn" type="button">Previous</button>
+        <button class="nav-btn" id="nextBtn" type="button">Next</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="field">
+        <label for="distanceInput">Laser distance (m)</label>
+        <input
+          id="distanceInput"
+          type="number"
+          inputmode="decimal"
+          step="0.01"
+          min="0"
+          max="15"
+          placeholder="Enter distance from top"
+        />
+
+        <div class="distance-row">
+          <button id="minusStepBtn" class="step-btn" type="button" aria-label="Decrease distance by 0.1">-0.1</button>
+          <input id="distanceSlider" class="distance-slider" type="range" min="0" max="15" step="0.01" value="15" />
+          <button id="plusStepBtn" class="step-btn" type="button" aria-label="Increase distance by 0.1">+0.1</button>
+        </div>
+
+        <p class="helper-text">Supports decimals (example: 6.37 m). Range: 0-15 m.</p>
+      </div>
+
+      <div class="field" style="margin-top: 14px;">
+        <label>Top surface shape</label>
+        <div class="shape-grid" id="shapeGrid">
+          <button class="shape-btn" data-shape="flat" type="button">
+            <span>Flat</span>
+            <span class="shape-meta">Level top</span>
+          </button>
+          <button class="shape-btn" data-shape="concave" type="button">
+            <span class="shape-cone down" aria-hidden="true"></span>
+            <span>Concave</span>
+            <span class="shape-meta">Downward cone</span>
+          </button>
+          <button class="shape-btn" data-shape="convex" type="button">
+            <span class="shape-cone up" aria-hidden="true"></span>
+            <span>Convex</span>
+            <span class="shape-meta">Upward cone</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="field" style="margin-top: 14px;">
+        <div class="inline">
+          <label style="margin: 0;">Shape intensity (0-3)</label>
+          <button id="tooltipBtn" class="tooltip-toggle" type="button" aria-label="Show intensity help">?</button>
+        </div>
+
+        <div id="intensityGrid" class="intensity-grid" role="group" aria-label="Select shape intensity">
+          <button class="intensity-btn" data-intensity="0" type="button">0</button>
+          <button class="intensity-btn" data-intensity="1" type="button">1</button>
+          <button class="intensity-btn" data-intensity="2" type="button">2</button>
+          <button class="intensity-btn" data-intensity="3" type="button">3</button>
+        </div>
+
+        <div id="tooltipBox" class="tooltip-box" role="note">
+          <strong>Intensity guide</strong><br />
+          0 = Flat<br />
+          1 = Small deviation (~2 ton correction)<br />
+          2 = Medium (~4 ton correction)<br />
+          3 = Large (~7 ton correction)<br />
+          <br />
+          Higher intensity also increases cone depth and width in the silo visualization.
+        </div>
+      </div>
+
+      <div class="result" aria-live="polite">
+        <p class="result-label">Estimated pellets</p>
+        <p class="result-value" id="resultValue">0.0 tons</p>
+      </div>
+
+      <div class="signoff-box">
+        <div class="field" style="margin-top: 0;">
+          <label for="initialsInput">Worker initials (required to save measurement)</label>
+          <input id="initialsInput" type="text" maxlength="6" placeholder="e.g. LS" autocomplete="off" />
+          <p class="helper-text" id="initialsStatus">Enter initials before changing measurement values.</p>
+        </div>
+      </div>
+
+      <div class="record-line">
+        <button id="recordWeekBtn" class="record-btn primary" type="button">Save Weekly Record (Active Silo)</button>
+        <button id="deleteMeasurementBtn" class="record-btn danger" type="button">Delete Active Measurement</button>
+        <button id="deleteWeekBtn" class="record-btn danger" type="button">Delete This Week Record</button>
+        <p class="helper-text" id="recordStatus">Saves one record per silo per ISO week. Re-saving updates that week.</p>
+      </div>
+    </section>
+
+    <section class="card" id="vizCard">
+      <div class="viz-wrap">
+        <div class="silo-tank" aria-hidden="true">
+          <div class="silo-mark" id="fillPercentLabel">0%</div>
+          <div class="body-shell">
+            <div class="body-fill" id="bodyFill">
+              <div class="surface" id="surfaceShape"></div>
+            </div>
+          </div>
+          <div class="hopper-shell">
+            <div class="hopper-fill" id="hopperFill"></div>
+          </div>
+          <div class="outlet"></div>
+        </div>
+      </div>
+      <p class="small-note">Rectangular silo with hopper cone and outlet. Swipe left/right here to switch silo.</p>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Weekly Statistics</h2>
+      <p class="subtitle">Per-silo weekly records in collapsible panels.</p>
+      <div id="weeklyAccordion" class="accordion" aria-live="polite"></div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Share Summary</h2>
+      <p class="subtitle">Export TXT/CSV, backup/restore all app data, and install as an app.</p>
+
+      <div class="field">
+        <label for="emailInput">Email recipient (optional)</label>
+        <input id="emailInput" type="email" placeholder="name@example.com" autocomplete="email" />
+      </div>
+
+      <div class="action-grid">
+        <button id="downloadBtn" class="action-btn" type="button">Download Summary (.txt)</button>
+        <button id="downloadCsvBtn" class="action-btn" type="button">Download Summary (.csv)</button>
+        <button id="emailBtn" class="action-btn primary" type="button">Send via Email</button>
+        <button id="backupBtn" class="action-btn" type="button">Backup Data (.json)</button>
+        <button id="restoreBtn" class="action-btn" type="button">Restore Data (.json)</button>
+        <button id="resetAllBtn" class="action-btn danger" type="button">Delete All Saved Data</button>
+        <button id="installBtn" class="action-btn hidden" type="button">Install App</button>
+      </div>
+      <input id="restoreInput" class="hidden" type="file" accept="application/json,.json" />
+      <p class="helper-text" id="shareStatus">Tip: on supported phones, "Send via Email" can share the text file directly.</p>
+      <p class="helper-text" id="pwaStatus">Install button appears automatically when available.</p>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const SILO_COUNT = 6;
+      const STORAGE_KEY = "pellet_silo_estimator_v4";
+      const MAX_DISTANCE = 15;
+      const MIN_DISTANCE = 0;
+      const MAX_TONS = 80;
+      const HOPPER_RATIO = 26;
+
+      const defaultSilo = () => ({
+        distance: "",
+        shape: "flat",
+        intensity: 0,
+        initials: "",
+        updatedAt: null,
+      });
+
+      const defaultWeekly = () => Array.from({ length: SILO_COUNT }, () => []);
+
+      const state = {
+        current: 0,
+        silos: Array.from({ length: SILO_COUNT }, defaultSilo),
+        weekly: defaultWeekly(),
+        saveTimer: null,
+        touchStartX: null,
+        storageAvailable: true,
+        memorySnapshot: null,
+      };
+
+      const els = {
+        siloSelect: document.getElementById("siloSelect"),
+        siloHighlight: document.getElementById("siloHighlight"),
+        updatedTime: document.getElementById("updatedTime"),
+        prevBtn: document.getElementById("prevBtn"),
+        nextBtn: document.getElementById("nextBtn"),
+        distanceInput: document.getElementById("distanceInput"),
+        minusStepBtn: document.getElementById("minusStepBtn"),
+        plusStepBtn: document.getElementById("plusStepBtn"),
+        distanceSlider: document.getElementById("distanceSlider"),
+        shapeGrid: document.getElementById("shapeGrid"),
+        intensityGrid: document.getElementById("intensityGrid"),
+        tooltipBtn: document.getElementById("tooltipBtn"),
+        tooltipBox: document.getElementById("tooltipBox"),
+        resultValue: document.getElementById("resultValue"),
+        bodyFill: document.getElementById("bodyFill"),
+        hopperFill: document.getElementById("hopperFill"),
+        fillPercentLabel: document.getElementById("fillPercentLabel"),
+        surfaceShape: document.getElementById("surfaceShape"),
+        saveIndicator: document.getElementById("saveIndicator"),
+        vizCard: document.getElementById("vizCard"),
+        weeklyAccordion: document.getElementById("weeklyAccordion"),
+        recordWeekBtn: document.getElementById("recordWeekBtn"),
+        deleteMeasurementBtn: document.getElementById("deleteMeasurementBtn"),
+        deleteWeekBtn: document.getElementById("deleteWeekBtn"),
+        recordStatus: document.getElementById("recordStatus"),
+        initialsInput: document.getElementById("initialsInput"),
+        initialsStatus: document.getElementById("initialsStatus"),
+        emailInput: document.getElementById("emailInput"),
+        downloadBtn: document.getElementById("downloadBtn"),
+        downloadCsvBtn: document.getElementById("downloadCsvBtn"),
+        emailBtn: document.getElementById("emailBtn"),
+        backupBtn: document.getElementById("backupBtn"),
+        restoreBtn: document.getElementById("restoreBtn"),
+        resetAllBtn: document.getElementById("resetAllBtn"),
+        restoreInput: document.getElementById("restoreInput"),
+        installBtn: document.getElementById("installBtn"),
+        shareStatus: document.getElementById("shareStatus"),
+        pwaStatus: document.getElementById("pwaStatus"),
+      };
+
+      let deferredInstallPrompt = null;
+
+      function clamp(value, min, max) {
+        return Math.max(min, Math.min(max, value));
+      }
+
+      function round(value, digits = 1) {
+        const factor = 10 ** digits;
+        return Math.round(value * factor) / factor;
+      }
+
+      function toPrettyDate(ts) {
+        return new Date(ts).toLocaleDateString([], {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        });
+      }
+
+      function normalizeInitials(value) {
+        return String(value || "")
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, "")
+          .slice(0, 6);
+      }
+
+      function getISOWeekInfo(date = new Date()) {
+        const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+        d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+        const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+        const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+        const week = String(weekNo).padStart(2, "0");
+        const year = d.getUTCFullYear();
+        return {
+          key: `${year}-W${week}`,
+          label: `Week ${week}, ${year}`,
+        };
+      }
+
+      function getDistanceValue(distanceText) {
+        const num = Number(distanceText);
+        return Number.isFinite(num) ? clamp(num, MIN_DISTANCE, MAX_DISTANCE) : MAX_DISTANCE;
+      }
+
+      // Business formula as requested.
+      function estimateTons(distance, shape, intensity) {
+        const safeDistance = clamp(distance, MIN_DISTANCE, MAX_DISTANCE);
+        const base = 80 * (1 - safeDistance / 15);
+        const correction = intensity * 2;
+
+        let total = base;
+        if (shape === "concave") {
+          total -= correction;
+        } else if (shape === "convex") {
+          total += correction;
+        }
+
+        return clamp(round(total, 1), 0, MAX_TONS);
+      }
+
+      function getSiloTons(silo) {
+        return estimateTons(getDistanceValue(silo.distance), silo.shape, silo.intensity);
+      }
+
+      function getAllSiloTons() {
+        return state.silos.map((silo) => getSiloTons(silo));
+      }
+
+      function formatTimestamp(ts) {
+        if (!ts) {
+          return "Last update: not set";
+        }
+
+        const d = new Date(ts);
+        return `Last update: ${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+      }
+
+      function flashSaved() {
+        els.saveIndicator.classList.add("show");
+        if (state.saveTimer) {
+          clearTimeout(state.saveTimer);
+        }
+        state.saveTimer = setTimeout(() => {
+          els.saveIndicator.classList.remove("show");
+        }, 900);
+      }
+
+      function getStoredRaw() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          state.storageAvailable = true;
+          return raw;
+        } catch (_err) {
+          state.storageAvailable = false;
+          return state.memorySnapshot;
+        }
+      }
+
+      function setStoredRaw(raw) {
+        try {
+          localStorage.setItem(STORAGE_KEY, raw);
+          state.storageAvailable = true;
+        } catch (_err) {
+          state.storageAvailable = false;
+          state.memorySnapshot = raw;
+        }
+      }
+
+      function setInitialsMissingState(isMissing) {
+        els.initialsInput.classList.toggle("missing", isMissing);
+      }
+
+      function safeParseStoredData() {
+        try {
+          const raw = getStoredRaw();
+          if (!raw) {
+            return null;
+          }
+
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.silos)) {
+            return null;
+          }
+
+          const silos = Array.from({ length: SILO_COUNT }, (_, index) => {
+            const item = parsed.silos[index] || {};
+            const shape = ["flat", "concave", "convex"].includes(item.shape) ? item.shape : "flat";
+            const intensity = clamp(Math.round(Number(item.intensity) || 0), 0, 3);
+            const distance = item.distance;
+
+            return {
+              distance: distance === "" || Number.isFinite(Number(distance)) ? String(distance ?? "") : "",
+              shape,
+              intensity,
+              initials: normalizeInitials(item.initials),
+              updatedAt: Number.isFinite(Number(item.updatedAt)) ? Number(item.updatedAt) : null,
+            };
+          });
+
+          const weekly = Array.isArray(parsed.weekly)
+            ? Array.from({ length: SILO_COUNT }, (_, index) => {
+                const rows = Array.isArray(parsed.weekly[index]) ? parsed.weekly[index] : [];
+                return rows
+                  .filter((r) => r && /^\d{4}-W\d{2}$/.test(r.weekKey) && Number.isFinite(Number(r.tons)))
+                  .map((r) => ({
+                    weekKey: r.weekKey,
+                    weekLabel: typeof r.weekLabel === "string" ? r.weekLabel : r.weekKey,
+                    date: Number.isFinite(Number(r.date)) ? Number(r.date) : Date.now(),
+                    tons: round(Number(r.tons), 1),
+                    distance: String(r.distance ?? ""),
+                    shape: ["flat", "concave", "convex"].includes(r.shape) ? r.shape : "flat",
+                    intensity: clamp(Math.round(Number(r.intensity) || 0), 0, 3),
+                    initials: normalizeInitials(r.initials),
+                  }))
+                  .sort((a, b) => (a.weekKey < b.weekKey ? 1 : -1))
+                  .slice(0, 52);
+              })
+            : defaultWeekly();
+
+          const current = Number.isFinite(Number(parsed.current)) ? clamp(Math.round(Number(parsed.current)), 0, SILO_COUNT - 1) : 0;
+
+          return { silos, current, weekly };
+        } catch (_err) {
+          return null;
+        }
+      }
+
+      function saveState(silent = false) {
+        const payload = JSON.stringify({
+          current: state.current,
+          silos: state.silos,
+          weekly: state.weekly,
+        });
+        setStoredRaw(payload);
+        if (!silent) {
+          flashSaved();
+        }
+        if (!state.storageAvailable) {
+          els.shareStatus.textContent = "Temporary mode: storage is restricted on this device/session.";
+        }
+      }
+
+      function updateShapeButtons(selectedShape) {
+        const buttons = Array.from(els.shapeGrid.querySelectorAll(".shape-btn"));
+        buttons.forEach((button) => {
+          button.classList.toggle("active", button.dataset.shape === selectedShape);
+        });
+      }
+
+      function updateIntensityButtons(selectedIntensity) {
+        const buttons = Array.from(els.intensityGrid.querySelectorAll(".intensity-btn"));
+        buttons.forEach((button) => {
+          button.classList.toggle("active", Number(button.dataset.intensity) === selectedIntensity);
+        });
+      }
+
+      function getCurrentSilo() {
+        return state.silos[state.current];
+      }
+
+      function renderWeeklyAccordion() {
+        els.weeklyAccordion.innerHTML = "";
+
+        for (let i = 0; i < SILO_COUNT; i += 1) {
+          const rows = state.weekly[i];
+          const details = document.createElement("details");
+          details.className = "week-card";
+          if (i === state.current) {
+            details.open = true;
+          }
+
+          const summary = document.createElement("summary");
+          const title = document.createElement("span");
+          title.textContent = `Silo ${i + 1}`;
+          const meta = document.createElement("span");
+          meta.className = "summary-meta";
+          meta.textContent = rows.length ? `${rows.length} weekly record${rows.length > 1 ? "s" : ""}` : "No records yet";
+
+          summary.appendChild(title);
+          summary.appendChild(meta);
+          details.appendChild(summary);
+
+          const content = document.createElement("div");
+          content.className = "week-content";
+
+          if (!rows.length) {
+            const empty = document.createElement("div");
+            empty.className = "week-row";
+            empty.innerHTML = '<span class="muted">No weekly records for this silo.</span><span class="muted">-</span>';
+            content.appendChild(empty);
+          } else {
+            rows.forEach((row) => {
+              const line = document.createElement("div");
+              line.className = "week-row";
+              line.innerHTML = `<span>${row.weekLabel} <span class="muted">(${toPrettyDate(row.date)})</span><br><span class="muted">d=${row.distance || "-"} m, ${row.shape}, i=${row.intensity}, by ${row.initials || "-"}</span></span><strong>${row.tons.toFixed(1)} tons</strong>`;
+              content.appendChild(line);
+            });
+          }
+
+          details.appendChild(content);
+          els.weeklyAccordion.appendChild(details);
+        }
+      }
+
+      function applySurfaceProfile(shape, intensity) {
+        const i = clamp(intensity, 0, 3);
+
+        if (shape === "flat") {
+          els.surfaceShape.style.clipPath = "polygon(0 45%, 100% 45%, 100% 100%, 0 100%)";
+          els.surfaceShape.style.transform = "translateY(0)";
+          return;
+        }
+
+        const shoulder = round(42 - i * 7, 1);
+        const oppositeShoulder = round(58 + i * 7, 1);
+
+        if (shape === "concave") {
+          const centerDepth = round(58 + i * 12, 1);
+          els.surfaceShape.style.clipPath = `polygon(0 34%, ${shoulder}% 34%, 50% ${centerDepth}%, ${oppositeShoulder}% 34%, 100% 34%, 100% 100%, 0 100%)`;
+          els.surfaceShape.style.transform = `translateY(${2 + i}px)`;
+          return;
+        }
+
+        const centerPeak = round(40 - i * 10, 1);
+        els.surfaceShape.style.clipPath = `polygon(0 60%, ${shoulder}% 60%, 50% ${centerPeak}%, ${oppositeShoulder}% 60%, 100% 60%, 100% 100%, 0 100%)`;
+        els.surfaceShape.style.transform = `translateY(${-2 - i}px)`;
+      }
+
+      function render() {
+        const silo = getCurrentSilo();
+        const tons = getSiloTons(silo);
+        const fillPercent = clamp((tons / MAX_TONS) * 100, 0, 100);
+
+        els.siloSelect.value = String(state.current);
+        els.siloHighlight.textContent = `Active silo: Silo ${state.current + 1} (${state.current + 1}/${SILO_COUNT})`;
+        els.updatedTime.textContent = formatTimestamp(silo.updatedAt);
+
+        els.distanceInput.value = silo.distance;
+        els.distanceSlider.value = String(getDistanceValue(silo.distance));
+        els.initialsInput.value = silo.initials || "";
+        els.initialsStatus.textContent = silo.initials
+          ? `Initials on file for this silo: ${silo.initials}`
+          : "Enter initials before changing measurement values.";
+        setInitialsMissingState(!silo.initials);
+
+        updateShapeButtons(silo.shape);
+        updateIntensityButtons(silo.intensity);
+
+        els.resultValue.textContent = `${tons.toFixed(1)} tons`;
+        els.fillPercentLabel.textContent = `${Math.round(fillPercent)}%`;
+
+        const hopperFillPercent = clamp((fillPercent / HOPPER_RATIO) * 100, 0, 100);
+        const bodyFillPercent = fillPercent <= HOPPER_RATIO
+          ? 0
+          : clamp(((fillPercent - HOPPER_RATIO) / (100 - HOPPER_RATIO)) * 100, 0, 100);
+
+        els.hopperFill.style.height = `${hopperFillPercent}%`;
+        els.bodyFill.style.height = `${bodyFillPercent}%`;
+
+        const isLow = fillPercent < 20;
+        els.hopperFill.classList.toggle("low", isLow);
+        els.bodyFill.classList.toggle("low", isLow);
+
+        applySurfaceProfile(silo.shape, silo.intensity);
+        renderWeeklyAccordion();
+      }
+
+      function setCurrentSilo(index) {
+        state.current = (index + SILO_COUNT) % SILO_COUNT;
+        saveState(true);
+        render();
+      }
+
+      function updateSilo(patch, shouldRender = true) {
+        const silo = getCurrentSilo();
+        const savedInitials = normalizeInitials(silo.initials);
+        if (!savedInitials) {
+          els.initialsStatus.textContent = "Cannot save measurement: worker initials are required.";
+          setInitialsMissingState(true);
+          els.initialsInput.focus();
+          return false;
+        }
+        Object.assign(silo, patch);
+        silo.initials = savedInitials;
+        silo.updatedAt = Date.now();
+        saveState();
+        setInitialsMissingState(false);
+        if (shouldRender) {
+          render();
+        }
+        return true;
+      }
+
+      function shiftDistance(delta) {
+        const silo = getCurrentSilo();
+        const nextValue = clamp(round(getDistanceValue(silo.distance) + delta, 2), MIN_DISTANCE, MAX_DISTANCE);
+        updateSilo({ distance: String(nextValue) });
+      }
+
+      function saveWeeklyRecord() {
+        const index = state.current;
+        const silo = getCurrentSilo();
+        const tons = getSiloTons(silo);
+        const week = getISOWeekInfo(new Date());
+
+        const row = {
+          weekKey: week.key,
+          weekLabel: week.label,
+          date: Date.now(),
+          tons,
+          distance: silo.distance,
+          shape: silo.shape,
+          intensity: silo.intensity,
+          initials: normalizeInitials(silo.initials),
+        };
+
+        if (!row.initials) {
+          els.recordStatus.textContent = "Cannot save weekly record: enter worker initials first.";
+          setInitialsMissingState(true);
+          els.initialsInput.focus();
+          return;
+        }
+
+        const list = state.weekly[index];
+        const existing = list.findIndex((x) => x.weekKey === week.key);
+
+        if (existing >= 0) {
+          list[existing] = row;
+        } else {
+          list.push(row);
+        }
+
+        list.sort((a, b) => (a.weekKey < b.weekKey ? 1 : -1));
+        state.weekly[index] = list.slice(0, 52);
+
+        saveState();
+        render();
+        els.recordStatus.textContent = `Saved ${week.label} for Silo ${index + 1}: ${tons.toFixed(1)} tons by ${row.initials}.`;
+      }
+
+      function deleteActiveMeasurement() {
+        const silo = getCurrentSilo();
+        silo.distance = "";
+        silo.shape = "flat";
+        silo.intensity = 0;
+        silo.updatedAt = null;
+        saveState();
+        render();
+        els.recordStatus.textContent = `Deleted saved measurement for Silo ${state.current + 1}.`;
+      }
+
+      function deleteCurrentWeekRecord() {
+        const index = state.current;
+        const week = getISOWeekInfo(new Date());
+        const before = state.weekly[index].length;
+        state.weekly[index] = state.weekly[index].filter((row) => row.weekKey !== week.key);
+        const deleted = before !== state.weekly[index].length;
+        saveState();
+        render();
+        els.recordStatus.textContent = deleted
+          ? `Deleted ${week.label} record for Silo ${index + 1}.`
+          : `No ${week.label} record found for Silo ${index + 1}.`;
+      }
+
+      function resetAllSavedData() {
+        const ok = window.confirm("Delete all saved silo measurements, weekly records, and initials?");
+        if (!ok) {
+          return;
+        }
+
+        state.current = 0;
+        state.silos = Array.from({ length: SILO_COUNT }, defaultSilo);
+        state.weekly = defaultWeekly();
+        saveState();
+        render();
+        els.recordStatus.textContent = "All saved data deleted.";
+        els.shareStatus.textContent = "All saved data deleted.";
+      }
+
+      function initSiloSelect() {
+        els.siloSelect.innerHTML = "";
+        for (let i = 0; i < SILO_COUNT; i += 1) {
+          const option = document.createElement("option");
+          option.value = String(i);
+          option.textContent = `Silo ${i + 1}`;
+          els.siloSelect.appendChild(option);
+        }
+      }
+
+      function buildSummaryText() {
+        const now = new Date();
+        const tons = getAllSiloTons();
+        const total = round(tons.reduce((sum, value) => sum + value, 0), 1);
+
+        const lines = [];
+        lines.push("Pellet Silo Estimation Summary");
+        lines.push(`Generated: ${now.toLocaleString()}`);
+        lines.push("");
+        lines.push("Current Silo Tonnage:");
+
+        tons.forEach((value, index) => {
+          const initials = normalizeInitials(state.silos[index].initials);
+          lines.push(`- Silo ${index + 1}: ${value.toFixed(1)} tons | by ${initials || "-"}`);
+        });
+
+        lines.push(`- Total: ${total.toFixed(1)} tons`);
+        lines.push("");
+        lines.push("Weekly Records Per Silo:");
+
+        for (let i = 0; i < SILO_COUNT; i += 1) {
+          lines.push(`Silo ${i + 1}:`);
+          const rows = state.weekly[i];
+          if (!rows.length) {
+            lines.push("- No weekly records");
+            continue;
+          }
+
+          rows.slice(0, 8).forEach((row) => {
+            lines.push(`- ${row.weekLabel} (${new Date(row.date).toLocaleDateString()}): ${row.tons.toFixed(1)} tons | d=${row.distance || "-"} m | ${row.shape} | i=${row.intensity} | by ${row.initials || "-"}`);
+          });
+        }
+
+        return lines.join("\n");
+      }
+
+      function getSummaryFilename() {
+        const d = new Date();
+        const month = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `pellet-silo-summary-${d.getFullYear()}-${month}-${day}.txt`;
+      }
+
+      function getCsvFilename() {
+        const d = new Date();
+        const month = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `pellet-silo-summary-${d.getFullYear()}-${month}-${day}.csv`;
+      }
+
+      function getBackupFilename() {
+        const d = new Date();
+        const month = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `pellet-silo-backup-${d.getFullYear()}-${month}-${day}.json`;
+      }
+
+      function escapeCsv(value) {
+        const text = String(value ?? "");
+        if (/[",\n]/.test(text)) {
+          return `"${text.replace(/"/g, "\"\"")}"`;
+        }
+        return text;
+      }
+
+      function buildSummaryCsv() {
+        const rows = [];
+        const tons = getAllSiloTons();
+        const total = round(tons.reduce((sum, value) => sum + value, 0), 1);
+
+        rows.push(["type", "silo", "week", "date", "distance_m", "shape", "intensity", "worker_initials", "tons", "total_tons"]);
+
+        tons.forEach((value, index) => {
+          const silo = state.silos[index];
+            rows.push([
+              "current",
+              index + 1,
+            "",
+            silo.updatedAt ? toPrettyDate(silo.updatedAt) : "",
+            silo.distance,
+              silo.shape,
+              silo.intensity,
+              normalizeInitials(silo.initials),
+              value.toFixed(1),
+              "",
+            ]);
+          });
+
+        for (let i = 0; i < SILO_COUNT; i += 1) {
+          const weeklyRows = state.weekly[i];
+          weeklyRows.forEach((row) => {
+            rows.push([
+              "weekly",
+              i + 1,
+              row.weekLabel,
+              toPrettyDate(row.date),
+              row.distance,
+              row.shape,
+              row.intensity,
+              row.initials || "",
+              row.tons.toFixed(1),
+              "",
+            ]);
+          });
+        }
+
+        rows.push(["summary", "", "", "", "", "", "", "", "", total.toFixed(1)]);
+        return rows.map((cols) => cols.map(escapeCsv).join(",")).join("\n");
+      }
+
+      function downloadFile(content, type, filename) {
+        const blob = new Blob([content], { type });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function downloadSummary() {
+        const content = buildSummaryText();
+        downloadFile(content, "text/plain;charset=utf-8", getSummaryFilename());
+        els.shareStatus.textContent = "Summary file downloaded.";
+      }
+
+      function downloadCsvSummary() {
+        const content = buildSummaryCsv();
+        downloadFile(content, "text/csv;charset=utf-8", getCsvFilename());
+        els.shareStatus.textContent = "CSV summary downloaded.";
+      }
+
+      function downloadBackup() {
+        const payload = {
+          app: "pellet-silo-estimator",
+          version: 1,
+          exportedAt: Date.now(),
+          data: {
+            current: state.current,
+            silos: state.silos,
+            weekly: state.weekly,
+          },
+        };
+        downloadFile(JSON.stringify(payload, null, 2), "application/json;charset=utf-8", getBackupFilename());
+        els.shareStatus.textContent = "Backup file downloaded.";
+      }
+
+      function isValidImportedData(data) {
+        return !!(
+          data &&
+          Array.isArray(data.silos) &&
+          data.silos.length === SILO_COUNT &&
+          Array.isArray(data.weekly) &&
+          data.weekly.length === SILO_COUNT
+        );
+      }
+
+      async function restoreBackupFromFile(file) {
+        if (!file) {
+          return;
+        }
+
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          const incoming = parsed && parsed.data ? parsed.data : parsed;
+
+          if (!isValidImportedData(incoming)) {
+            els.shareStatus.textContent = "Invalid backup file format.";
+            return;
+          }
+
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(incoming));
+          const restored = safeParseStoredData();
+          if (!restored) {
+            els.shareStatus.textContent = "Backup restore failed.";
+            return;
+          }
+
+          state.silos = restored.silos;
+          state.current = restored.current;
+          state.weekly = restored.weekly;
+          render();
+          els.shareStatus.textContent = "Backup restored successfully.";
+        } catch (_err) {
+          els.shareStatus.textContent = "Could not read backup file.";
+        } finally {
+          els.restoreInput.value = "";
+        }
+      }
+
+      async function installApp() {
+        if (!deferredInstallPrompt) {
+          els.pwaStatus.textContent = "Install prompt is not available in this browser yet.";
+          return;
+        }
+
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        els.installBtn.classList.add("hidden");
+        els.pwaStatus.textContent = choice.outcome === "accepted" ? "App installed." : "Install dismissed.";
+      }
+
+      function registerPWA() {
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.register("./sw.js").then(() => {
+            els.pwaStatus.textContent = "Offline mode ready.";
+          }).catch(() => {
+            els.pwaStatus.textContent = "Offline mode unavailable in this context.";
+          });
+        }
+
+        window.addEventListener("beforeinstallprompt", (event) => {
+          event.preventDefault();
+          deferredInstallPrompt = event;
+          els.installBtn.classList.remove("hidden");
+          els.pwaStatus.textContent = "Install is available.";
+        });
+
+        window.addEventListener("appinstalled", () => {
+          els.installBtn.classList.add("hidden");
+          els.pwaStatus.textContent = "App installed.";
+        });
+      }
+
+      async function shareByEmail() {
+        const content = buildSummaryText();
+        const recipient = els.emailInput.value.trim();
+        const filename = getSummaryFilename();
+
+        if (navigator.share && navigator.canShare) {
+          try {
+            const file = new File([content], filename, { type: "text/plain" });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({
+                title: "Pellet Silo Summary",
+                text: "Pellet silo summary attached.",
+                files: [file],
+              });
+              els.shareStatus.textContent = "Shared successfully.";
+              return;
+            }
+          } catch (_err) {
+            // Continue to mailto fallback.
+          }
+        }
+
+        const subject = encodeURIComponent("Pellet Silo Summary");
+        const body = encodeURIComponent(content);
+        window.location.href = `mailto:${encodeURIComponent(recipient)}?subject=${subject}&body=${body}`;
+        els.shareStatus.textContent = "Opened your email app with summary in message body.";
+      }
+
+      function bindSwipe() {
+        els.vizCard.addEventListener(
+          "touchstart",
+          (event) => {
+            state.touchStartX = event.touches[0].clientX;
+          },
+          { passive: true }
+        );
+
+        els.vizCard.addEventListener(
+          "touchend",
+          (event) => {
+            if (state.touchStartX === null) {
+              return;
+            }
+
+            const dx = event.changedTouches[0].clientX - state.touchStartX;
+            state.touchStartX = null;
+
+            if (Math.abs(dx) < 40) {
+              return;
+            }
+
+            if (dx < 0) {
+              setCurrentSilo(state.current + 1);
+            } else {
+              setCurrentSilo(state.current - 1);
+            }
+          },
+          { passive: true }
+        );
+      }
+
+      function bindEvents() {
+        els.siloSelect.addEventListener("change", (event) => {
+          setCurrentSilo(Number(event.target.value));
+        });
+
+        els.prevBtn.addEventListener("click", () => {
+          setCurrentSilo(state.current - 1);
+        });
+
+        els.nextBtn.addEventListener("click", () => {
+          setCurrentSilo(state.current + 1);
+        });
+
+        els.distanceInput.addEventListener("input", (event) => {
+          const raw = String(event.target.value).replace(",", ".");
+          if (raw === "") {
+            updateSilo({ distance: "" });
+            return;
+          }
+
+          const parsed = Number(raw);
+          if (!Number.isFinite(parsed)) {
+            return;
+          }
+
+          const clamped = clamp(parsed, MIN_DISTANCE, MAX_DISTANCE);
+          updateSilo({ distance: String(clamped) }, false);
+          render();
+        });
+
+        els.initialsInput.addEventListener("input", (event) => {
+          const normalized = normalizeInitials(event.target.value);
+          event.target.value = normalized;
+          const silo = getCurrentSilo();
+          silo.initials = normalized;
+          saveState(true);
+          setInitialsMissingState(!normalized);
+          els.initialsStatus.textContent = normalized
+            ? `Initials on file for this silo: ${normalized}`
+            : "Enter initials before changing measurement values.";
+        });
+
+        els.distanceSlider.addEventListener("input", (event) => {
+          const value = clamp(Number(event.target.value), MIN_DISTANCE, MAX_DISTANCE);
+          updateSilo({ distance: String(round(value, 2)) });
+        });
+
+        els.minusStepBtn.addEventListener("click", () => {
+          shiftDistance(-0.1);
+        });
+
+        els.plusStepBtn.addEventListener("click", () => {
+          shiftDistance(0.1);
+        });
+
+        els.shapeGrid.addEventListener("click", (event) => {
+          const button = event.target.closest(".shape-btn");
+          if (!button) {
+            return;
+          }
+
+          updateSilo({ shape: button.dataset.shape });
+        });
+
+        els.intensityGrid.addEventListener("click", (event) => {
+          const button = event.target.closest(".intensity-btn");
+          if (!button) {
+            return;
+          }
+
+          updateSilo({ intensity: clamp(Number(button.dataset.intensity), 0, 3) });
+        });
+
+        els.tooltipBtn.addEventListener("click", () => {
+          els.tooltipBox.classList.toggle("show");
+        });
+
+        els.recordWeekBtn.addEventListener("click", saveWeeklyRecord);
+        els.deleteMeasurementBtn.addEventListener("click", deleteActiveMeasurement);
+        els.deleteWeekBtn.addEventListener("click", deleteCurrentWeekRecord);
+        els.downloadBtn.addEventListener("click", downloadSummary);
+        els.downloadCsvBtn.addEventListener("click", downloadCsvSummary);
+        els.emailBtn.addEventListener("click", shareByEmail);
+        els.backupBtn.addEventListener("click", downloadBackup);
+        els.resetAllBtn.addEventListener("click", resetAllSavedData);
+        els.restoreBtn.addEventListener("click", () => {
+          els.restoreInput.click();
+        });
+        els.restoreInput.addEventListener("change", (event) => {
+          const [file] = event.target.files || [];
+          restoreBackupFromFile(file);
+        });
+        els.installBtn.addEventListener("click", installApp);
+
+        bindSwipe();
+      }
+
+      function init() {
+        try {
+          initSiloSelect();
+
+          const stored = safeParseStoredData();
+          if (stored) {
+            state.silos = stored.silos;
+            state.current = stored.current;
+            state.weekly = stored.weekly;
+          }
+
+          bindEvents();
+          registerPWA();
+          render();
+
+          if (!state.storageAvailable) {
+            els.shareStatus.textContent = "Temporary mode: storage is restricted on this device/session.";
+          }
+        } catch (_err) {
+          els.shareStatus.textContent = "Startup issue detected. Reload page or open through Safari from a web server.";
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
